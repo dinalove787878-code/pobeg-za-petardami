@@ -173,4 +173,99 @@ function drawRestartButton(){
 function drawStartScreen(){drawBg();drawWorld();drawPlayer();ctx.fillStyle='#07142699';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='#fff';ctx.font='bold 42px system-ui';ctx.fillText('ГДЕ МОЯ ПЕТАРДА?',W/2,175);ctx.fillStyle='#ffcc35';ctx.strokeStyle='#633f09';ctx.lineWidth=5;ctx.beginPath();ctx.roundRect(W/2-105,H/2-38,210,76,16);ctx.fill();ctx.stroke();ctx.fillStyle='#342300';ctx.font='bold 34px system-ui';ctx.fillText('СТАРТ',W/2,H/2+12);ctx.textAlign='left';}
 function draw(){if(!started){drawStartScreen();return;}if(finale){drawFinale();if(ended){ctx.fillStyle='#07142688';ctx.fillRect(0,0,W,H);drawRestartButton()}drawCanvasHud();return;}drawBg();drawWorld();drawObstacles();drawFirecrackers();drawChaser();if(!(invuln>0&&Math.floor(elapsed*12)%2===0))drawPlayer();if(ended){ctx.fillStyle='#081426dd';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='#fff';ctx.font='bold 48px system-ui';ctx.fillText('ИГРА ОКОНЧЕНА',W/2,H/2-38);ctx.font='bold 25px system-ui';ctx.fillStyle='#fff';ctx.fillText('Трижды споткнулся — рыжий догнал!',W/2,H/2+8);ctx.font='bold 20px system-ui';ctx.fillStyle='#ffe36b';ctx.fillText('Петарды: '+score+'/100   ·   Препятствия: '+stumbles+'/3',W/2,H/2+48);ctx.textAlign='left';drawRestartButton()}drawCanvasHud()}
 let last=0;function loop(t){let dt=Math.min((t-last)/1000||0,.04);last=t;update(dt);draw();requestAnimationFrame(loop)}reset();requestAnimationFrame(loop);
-</script></body></html>
+
+</script>
+<script>
+// STUDIO_POLISH_V1 — visual and audio polish layer. Keeps the original game logic intact.
+(() => {
+  const baseDraw = draw;
+  const baseJump = jump;
+  const baseCoin = coinSound;
+  const baseHurt = hurtSound;
+  const baseStomp = stompSound;
+  const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+  let polishClock=0;
+  const dust=Array.from({length:34},(_,i)=>({x:(i*173+47)%W,y:(i*97+31)%H,r:1+(i%3)*.55,s:.12+(i%5)*.045,a:.12+(i%4)*.045}));
+  const rounded=(x,y,w,h,r)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r)};
+  function panel(x,y,w,h,r=14){
+    ctx.save();ctx.shadowColor="#07101f88";ctx.shadowBlur=20;ctx.shadowOffsetY=7;
+    const g=ctx.createLinearGradient(x,y,x,y+h);g.addColorStop(0,"#172a43ed");g.addColorStop(1,"#091729ed");
+    ctx.fillStyle=g;ctx.strokeStyle="#ffffff35";ctx.lineWidth=1.5;rounded(x,y,w,h,r);ctx.fill();ctx.stroke();ctx.restore();
+  }
+  function textGlow(txt,x,y,size,color="#fff",align="center"){
+    ctx.save();ctx.textAlign=align;ctx.textBaseline="middle";ctx.font="800 "+size+"px system-ui,Segoe UI,sans-serif";
+    ctx.shadowColor=color;ctx.shadowBlur=13;ctx.fillStyle=color;ctx.fillText(txt,x,y);ctx.restore();
+  }
+  function drawStartScreen(){
+    drawBg();drawWorld();drawPlayer();
+    const shade=ctx.createLinearGradient(0,0,0,H);shade.addColorStop(0,"#07132655");shade.addColorStop(1,"#071326c9");ctx.fillStyle=shade;ctx.fillRect(0,0,W,H);
+    panel(205,92,550,350,24);
+    ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillStyle="#ffcb55";ctx.font="900 15px system-ui";ctx.letterSpacing="4px";ctx.fillText("АРКАДНОЕ ПРИКЛЮЧЕНИЕ",W/2,139);
+    ctx.letterSpacing="0px";ctx.shadowColor="#ff9d32";ctx.shadowBlur=22;ctx.fillStyle="#fff";ctx.font="900 43px system-ui";ctx.fillText("ГДЕ МОЯ ПЕТАРДА?",W/2,198);ctx.restore();
+    ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="#d8e5f5";ctx.font="17px system-ui";ctx.fillText("Собери 100 петард и не дай себя поймать",W/2,244);ctx.restore();
+    const pulse=1+Math.sin(polishClock*3)*.025;
+    ctx.save();ctx.translate(W/2,333);ctx.scale(pulse,pulse);
+    const b=ctx.createLinearGradient(0,-34,0,34);b.addColorStop(0,"#ffe28a");b.addColorStop(1,"#f5a623");
+    ctx.shadowColor="#ffb52e";ctx.shadowBlur=24;ctx.fillStyle=b;ctx.strokeStyle="#fff3c5";ctx.lineWidth=2;rounded(-112,-34,224,68,17);ctx.fill();ctx.stroke();
+    ctx.shadowBlur=0;ctx.fillStyle="#35200b";ctx.font="900 27px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("НАЧАТЬ ИГРУ",0,1);ctx.restore();
+    ctx.save();ctx.textAlign="center";ctx.fillStyle="#9fb3cb";ctx.font="13px system-ui";ctx.fillText("ПРОБЕЛ / ↑ — ПРЫЖОК     •     A / D — ДВИЖЕНИЕ",W/2,399);ctx.restore();
+    textGlow("ЗВУК И МУЗЫКА ВКЛЮЧАЮТСЯ ПОСЛЕ СТАРТА",W/2,422,10,"#a9bfd8");
+  }
+  function drawCanvasHud(){
+    const y=15,h=48,pad=16;
+    ctx.save();ctx.font="700 17px system-ui";ctx.textBaseline="middle";
+    const left="ОШИБКИ  "+stumbles+"/3",right="ПЕТАРДЫ  "+score+"/100";
+    const lw=ctx.measureText(left).width+pad*2,rw=ctx.measureText(right).width+pad*2;
+    panel(16,y,lw,h,13);panel(W-16-rw,y,rw,h,13);
+    ctx.fillStyle="#f6c45d";ctx.textAlign="left";ctx.fillText(left,16+pad,y+h/2);
+    ctx.fillStyle="#fff";ctx.textAlign="right";ctx.fillText(right,W-16-pad,y+h/2);
+    const barW=150,bx=W/2-barW/2,by=28;
+    ctx.fillStyle="#ffffff28";rounded(bx,by,barW,10,5);ctx.fill();
+    const fill=ctx.createLinearGradient(bx,0,bx+barW,0);fill.addColorStop(0,"#f6a623");fill.addColorStop(1,"#ffe58a");
+    ctx.fillStyle=fill;rounded(bx,by,barW*clamp(score/100,0,1),10,5);ctx.fill();
+    ctx.restore();
+  }
+  function drawRestartButton(){
+    panel(W/2-145,H/2+91,290,82,18);
+    const g=ctx.createLinearGradient(0,H/2+96,0,H/2+166);g.addColorStop(0,"#ffe18a");g.addColorStop(1,"#efa21d");
+    ctx.save();ctx.fillStyle=g;ctx.strokeStyle="#fff2c7";ctx.lineWidth=2;rounded(W/2-115,H/2+102,230,60,14);ctx.fill();ctx.stroke();
+    ctx.fillStyle="#39240a";ctx.font="900 25px system-ui";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("ИГРАТЬ СНОВА",W/2,H/2+132);ctx.restore();
+  }
+  function overlay(){
+    polishClock+=1/60;
+    // Atmospheric floating dust, subtle enough to preserve clarity on small screens.
+    ctx.save();for(const p of dust){p.y-=p.s;if(p.y<70)p.y=H-8;const x=(p.x+Math.sin(polishClock*.6+p.y*.02)*9)%W;ctx.globalAlpha=p.a;ctx.fillStyle="#fff3cf";ctx.beginPath();ctx.arc(x,p.y,p.r,0,Math.PI*2);ctx.fill();}ctx.restore();
+    // Warm collectible glints and a soft aura around the hero.
+    if(started&&!finale&&!ended){
+      ctx.save();
+      for(const q of firecrackers){if(q.got)continue;const x=q.x-cam;if(x< -35||x>W+35)continue;const pulse=.5+.5*Math.sin(polishClock*5+q.x);
+        const rad=15+pulse*5;const g=ctx.createRadialGradient(x,q.y,1,x,q.y,rad);g.addColorStop(0,"#ffd66b55");g.addColorStop(1,"#ffd66b00");ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,q.y,rad,0,Math.PI*2);ctx.fill();
+        if(pulse>.82){ctx.strokeStyle="#fff2b8aa";ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x-8,q.y);ctx.lineTo(x+8,q.y);ctx.moveTo(x,q.y-8);ctx.lineTo(x,q.y+8);ctx.stroke();}
+      }
+      const px=player.x-cam+player.w/2,py=player.y+player.h*.56;
+      const aura=ctx.createRadialGradient(px,py,4,px,py,66);aura.addColorStop(0,"#ffcf5a13");aura.addColorStop(1,"#ffcf5a00");ctx.fillStyle=aura;ctx.beginPath();ctx.arc(px,py,66,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+    }
+    // Cinematic edge falloff gives the playfield more depth without hiding action.
+    const v=ctx.createRadialGradient(W/2,H*.48,H*.22,W/2,H*.48,H*.82);v.addColorStop(0,"#07132600");v.addColorStop(.78,"#07132608");v.addColorStop(1,"#07132655");ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
+  }
+  draw= function(){baseDraw();overlay();};
+  jump=function(){if(player&&player.on){baseJump();if(soundEnabled){tone(310,.11,"triangle",.075,260);tone(620,.08,"sine",.025,180);}}};
+  coinSound=function(){baseCoin();if(soundEnabled){tone(1480,.09,"sine",.035,420);setTimeout(()=>tone(1760,.12,"triangle",.025),65);}};
+  hurtSound=function(){baseHurt();if(soundEnabled){tone(115,.19,"triangle",.08,-55);tone(420,.08,"sawtooth",.025,-180);}};
+  stompSound=function(){baseStomp();if(soundEnabled){tone(72,.22,"sine",.09,-35);}};
+  // A softer layered melody replaces the harsh square-wave loop while retaining the existing audio engine.
+  playMusicNote=function(){
+    if(!soundEnabled||!audioCtx)return;
+    const seq=[392,494,587,494,440,523,659,523,392,494,587,784,659,587,494,440];
+    const i=musicStep%seq.length,n=seq[i],now=audioCtx.currentTime;
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="triangle";o.frequency.setValueAtTime(n,now);
+    g.gain.setValueAtTime(.001,now);g.gain.linearRampToValueAtTime(.026,now+.025);g.gain.exponentialRampToValueAtTime(.001,now+.19);
+    o.connect(g);g.connect(masterGain);o.start(now);o.stop(now+.21);
+    if(i%4===0){const b=audioCtx.createOscillator(),bg=audioCtx.createGain();b.type="sine";b.frequency.value=n/2;bg.gain.setValueAtTime(.001,now);bg.gain.linearRampToValueAtTime(.018,now+.03);bg.gain.exponentialRampToValueAtTime(.001,now+.32);b.connect(bg);bg.connect(masterGain);b.start(now);b.stop(now+.34);}
+    musicStep++;
+  };
+})();
+</script>
+</body></html>
